@@ -6,6 +6,7 @@ export interface Config {
   apiKey: string;
   browserChannel: string;
   port: number;
+  imageOnlyText: string;
 }
 
 export function loadConfig(): Config {
@@ -22,5 +23,7 @@ export function loadConfig(): Config {
     // its DevToolsActivePort file — no port needed. A CDP URL also works.
     browserChannel: process.env.BROWSER_CHANNEL || 'chrome',
     port: Number(process.env.PORT) || 5858,
+    // Text to attach to image-only payloads (image arrives with no text).
+    imageOnlyText: process.env.IMAGE_ONLY_TEXT || '',
   };
 }

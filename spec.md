@@ -69,6 +69,7 @@ extension / send.mjs  ──POST /upload──▶  receiver  ──CDP──▶ 
   - `API_KEY`: secret used to validate `X-Api-Key`.
   - `PORT` (default `5858`): HTTP port for `POST /upload`.
   - `BROWSER_CHANNEL` (default `chrome`): channel name (`chrome`, `msedge`, ...) passed to `connectOverCDP`. Playwright resolves it to the running browser's debugging port via its `DevToolsActivePort` file — no port number needed. A CDP URL is also accepted.
+  - `IMAGE_ONLY_TEXT` (optional): text attached to image-only payloads (an image arrives with no text). Empty by default.
 - **HTTP endpoints**:
   - `POST /upload`: validates `X-Api-Key`, stamps `timestamp`, responds `{ ok: true }` immediately, and queues delivery to the browser tabs.
   - `GET /health`: health check ("OK").

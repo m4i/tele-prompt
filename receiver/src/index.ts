@@ -70,9 +70,15 @@ app.post('/upload', async (c) => {
     return c.json({ error: 'Invalid JSON body' }, 400);
   }
 
+  // For image-only payloads, fall back to the configured default text.
+  let text = body.text;
+  if (config.imageOnlyText && body.image && !text) {
+    text = config.imageOnlyText;
+  }
+
   const payload: Payload = {
     image: body.image,
-    text: body.text,
+    text,
     timestamp: Date.now(),
   };
 

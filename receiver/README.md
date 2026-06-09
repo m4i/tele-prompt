@@ -27,6 +27,7 @@ Create `.env` (see the committed placeholder):
 API_KEY=change-me          # must match the X-Api-Key sent by the sender
 PORT=5858                  # HTTP port for POST /upload
 BROWSER_CHANNEL=chrome     # chrome | msedge | chrome-beta | ... (or a CDP URL)
+IMAGE_ONLY_TEXT=           # text added when an image arrives with no text (optional)
 ```
 
 ### Enable remote debugging in the browser
