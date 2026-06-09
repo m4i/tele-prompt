@@ -41,12 +41,10 @@ document.addEventListener('dblclick', async (event) => {
     const croppedImage = await cropImage(captureResponse.image, rect);
     const payload: Payload = {
       image: croppedImage,
-      text: target.innerText?.trim() || undefined,
       timestamp: nowTimestamp(),
     };
     console.debug('TelePrompt: uploading payload', {
       hasImage: Boolean(payload.image),
-      hasText: Boolean(payload.text),
       timestamp: payload.timestamp,
     });
 
