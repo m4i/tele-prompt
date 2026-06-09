@@ -2,44 +2,51 @@
 
 ## 1. Project Overview
 
-A system to seamlessly transfer text and screenshots from PC A to PC B (or within the same PC) into Generative AI interfaces (Gemini, ChatGPT, Claude).
-**"TelePrompt"** acts as both a "Collector (Sender)" on any Web page and an "Auto-Input (Receiver)" on AI service pages.
-The Receiver function operates only when explicitly enabled by the user via the extension popup.
+A system to seamlessly transfer text and screenshots from any web page into
+Generative AI interfaces (Gemini, ChatGPT, Claude).
+
+**"TelePrompt"** has two roles:
+
+- **Sender**: a Chrome extension (and a `send.mjs` CLI) that collects text /
+  screenshots and POSTs them to the receiver.
+- **Receiver**: a Node process that hosts the upload endpoint and drives an
+  **already-running** Chrome/Edge over the Chrome DevTools Protocol (Playwright
+  `connectOverCDP`) to auto-fill the AI chat inputs and click send.
+
+```
+extension / send.mjs  ──POST /upload──▶  receiver  ──CDP──▶  Gemini/ChatGPT/Claude tabs
+```
 
 ## 2. Directory Structure (Monorepo)
 
 ```text
 /tele-prompt
-  ├── server/              # Relay Server (Hono + tsx)
+  ├── receiver/            # Receiver (Hono HTTP endpoint + Playwright over CDP)
   │    ├── src/
-  │    │    └── index.ts
-  │    ├── .env            # Environment Variables (API Key)
+  │    │    ├── index.ts      # HTTP server (/upload, /health) + delivery queue
+  │    │    ├── browser.ts     # connectOverCDP + per-service tab management
+  │    │    ├── services.ts     # per-service selectors + fill/send strategy
+  │    │    └── config.ts        # .env loading
+  │    ├── .env            # API_KEY, PORT, BROWSER_CHANNEL
   │    ├── package.json
   │    ├── README.md       # English
   │    └── tsconfig.json
-  └── extension/           # Chrome Extension (esbuild)
-       ├── src/
-       │    ├── background.ts  # Network Proxy & Logic Hub
-       │    ├── content.ts     # UI Events & DOM Manipulation
-       │    ├── popup.ts       # Toggle Switch Logic
-       │    ├── options.ts     # Settings Logic
-       │    ├── receiver.ts    # AI Strategy Logic
-       │    └── utils.ts
-       ├── public/
-       │    ├── manifest.json
-       │    ├── popup.html
-       │    ├── options.html
-       │    └── icons/
-       ├── package.json
-       ├── README.md       # English
-       └── tsconfig.json
+  ├── extension/           # Chrome Extension (esbuild) — sender only
+  │    ├── src/
+  │    │    ├── background.ts  # Network proxy, context menu, capture
+  │    │    ├── content.ts     # Double-click capture/crop/upload
+  │    │    ├── popup.ts       # Opens the options page
+  │    │    ├── options.ts     # Settings
+  │    │    └── utils.ts
+  │    └── public/ ...
+  └── send.mjs             # CLI sender (reads receiver/.env)
 ```
 
 ## 3. Tech Stack & Constraints
 
-- **Server**: Node.js, tsx, Hono
-- **Extension**: TypeScript, esbuild, Manifest V3
-- **Communication**: `fetch` API (Must be executed in Background Script)
+- **Receiver**: Node.js, tsx, Hono, `playwright-core` 1.60.0.
+- **Extension**: TypeScript, esbuild, Manifest V3.
+- **Communication**: `fetch` API (extension uploads run in the Background Script).
 - **Language Requirement**:
   - **Code Comments**: English only.
   - **README.md**: English only.
@@ -52,81 +59,72 @@ The Receiver function operates only when explicitly enabled by the user via the 
   interface Payload {
     image?: string; // Base64 Data URL
     text?: string; // Text content
-    timestamp: number; // stamped by server on receipt
+    timestamp: number; // stamped by the receiver on receipt
   }
   ```
 
-## 5. Component: Relay Server (`/server`)
+## 5. Component: Receiver (`/receiver`)
 
-- **Environment Variables**:
-  - Create a `.env` file in the root of `/server`.
-  - Variable: `API_KEY` (The secret key used for validation).
-  - Optional: `PORT` (default `5858`).
-- **Functions**:
-  - `POST /upload`: Validates the `X-Api-Key` header against `process.env.API_KEY`. Stores the latest payload in memory and stamps `timestamp` server-side.
-  - `GET /fetch`: Returns the payload and clears memory. Returns `found: false` if empty.
-  - `GET /health`: Health check ("OK").
-- **CORS**: **Not required**. The Chrome Extension (Background Script) bypasses CORS restrictions due to `host_permissions` configured in the manifest.
+- **Environment Variables** (`receiver/.env`):
+  - `API_KEY`: secret used to validate `X-Api-Key`.
+  - `PORT` (default `5858`): HTTP port for `POST /upload`.
+  - `BROWSER_CHANNEL` (default `chrome`): channel name (`chrome`, `msedge`, ...) passed to `connectOverCDP`. Playwright resolves it to the running browser's debugging port via its `DevToolsActivePort` file — no port number needed. A CDP URL is also accepted.
+- **HTTP endpoints**:
+  - `POST /upload`: validates `X-Api-Key`, stamps `timestamp`, responds `{ ok: true }` immediately, and queues delivery to the browser tabs.
+  - `GET /health`: health check ("OK").
+- **Browser connection**:
+  - `chromium.connectOverCDP(BROWSER_CHANNEL)` attaches to the user's running
+    browser (logged-in sessions preserved). Enable remote debugging once via
+    `chrome://inspect/#remote-debugging` → "Allow remote debugging for this
+    browser instance" (M144+). Each connection then prompts an
+    **"Allow remote debugging?"** dialog that the user must approve, or the
+    connection times out.
+  - Reconnects transparently if the browser is closed/restarted.
+- **Tab management** (`browser.ts`): for each service, reuse an open tab matching
+  the host or open a new one and navigate. Managed pages are re-resolved if a
+  tab was closed or navigated away.
+- **DOM strategy** (`services.ts`, run via `page.evaluate`, ported from the old
+  extension receiver):
+  - **Gemini**: `div[contenteditable="true"]` → paste image → insert text → wait → click `button.send-button`.
+  - **ChatGPT**: `div[contenteditable="true"]` → paste image → insert text → wait → click `#composer-submit-button`.
+  - **Claude**: `div[contenteditable="true"]` text insert + image via file input `#chat-input-file-upload-bottom` → wait → click the send button (locale-aware `aria-label`).
+- **CORS**: not required (no browser fetches the receiver cross-origin except the
+  extension background, which bypasses CORS via `host_permissions`).
 
-## 6. Component: Extension (`/extension`)
+## 6. Component: Extension (`/extension`) — Sender Only
 
 **Manifest V3 Settings (`manifest.json`):**
 
-- `permissions`: `contextMenus`, `activeTab`, `storage`, `scripting`, `tabs`, `windows`
-- `host_permissions`: `<all_urls>`
-- `action`: `default_popup`: `popup.html`
+- `permissions`: `contextMenus`, `activeTab`, `storage`
+- `host_permissions`: `<all_urls>` (content script + `captureVisibleTab`)
+- `action`: `default_popup`: `popup.html` (opens the options page)
 - `background`: `service_worker` (`dist/background.js`)
 - `content_scripts`: injected on all frames (`all_frames: true`)
 
-**A. Background Script (`background.ts` - Central Hub):**
+**A. Background Script (`background.ts`):**
 
-- **Crucial Role**: Acts as a **Network Proxy** to avoid Mixed Content errors (HTTPS page requesting HTTP localhost) and leverage `host_permissions` to bypass CORS.
+- Acts as a **Network Proxy** to avoid Mixed Content errors (HTTPS page →
+  HTTP localhost) and bypass CORS via `host_permissions`.
 - **Message Handlers**:
-  - `CMD_UPLOAD`: Receives payload, executes `POST /upload`.
-  - `CMD_CAPTURE`: Executes `chrome.tabs.captureVisibleTab`, returns Base64 image.
-  - `CMD_SET_RECEIVING`: Toggle receiving state for a tab (only supported on Gemini/ChatGPT/Claude).
-- **Polling/Fan-out**: Background polls `/fetch` every second only if there is at least one receiving tab, and broadcasts a single payload to all receiving tabs (`CMD_PAYLOAD`).
+  - `CMD_UPLOAD`: receives payload, executes `POST /upload`.
+  - `CMD_CAPTURE`: executes `chrome.tabs.captureVisibleTab`, returns Base64 image.
+- **Context Menu**: created on install; on click, uploads the selected text.
 
-**B. Settings (`options.ts`):**
+**B. Settings (`options.ts`):** managed via `chrome.storage.sync`:
+1. `serverUrl` (Default: `http://localhost:5858` — the receiver)
+2. `apiKey` (sent in the `X-Api-Key` header)
+3. `targetSelectors`: array of `{ urlPattern, selector }`.
 
-- Manage via `chrome.storage.sync`:
-  1.  `serverUrl` (Default: `http://localhost:5858`)
-  2.  `apiKey` (This will be sent in the `X-Api-Key` header)
-  3.  `targetSelectors`: Array of `{ urlPattern: string, selector: string }`. Default points to `https://github.com/m4i/tele-prompt/blob/main/sample.md` with `article.markdown-body > div`.
-
-**C. Popup (`popup.ts`):**
-
-- Per-tab toggle for Receiver Mode (only on supported AI hosts).
-- Displays a list of receiving tabs with ability to focus/disable each.
-- Receiving state stored in `chrome.storage.local` as a map of tab IDs.
+**C. Popup (`popup.ts`):** a single "Open Options" button.
 
 **D. Sender Logic:**
 
-- **Context Menu (Text)**:
-  - Created in `background.ts`.
-  - On click: Gets selection -> `POST /upload` (inside background).
-- **Double Click (Image) (`content.ts`)**:
-  - Listens for `dblclick`. Checks against `targetSelectors`.
-  - If matched:
-    1.  Get element coordinates.
-    2.  `runtime.sendMessage({ type: 'CMD_CAPTURE' })`.
-    3.  Crop image using Canvas in Content Script.
-    4.  `runtime.sendMessage({ type: 'CMD_UPLOAD', payload })`.
-
-**E. Receiver Logic (`receiver.ts` loaded by `content.ts`):**
-
-- **Delivery**:
-  - Listens for `CMD_PAYLOAD` broadcast from background; no polling in content scripts.
-- **DOM Strategy**:
-  - **Gemini**: `div[contenteditable="true"]` -> Paste Image -> Insert Text -> Wait -> Click send button.
-  - **ChatGPT**: Contenteditable area -> Paste Image -> Insert Text -> Wait -> Click send button.
-  - **Claude**: Contenteditable text insert + attach image via `input#chat-input-file-upload-bottom` -> Wait -> Click send button.
+- **Context Menu (Text)**: created in `background.ts`; on click gets the selection and `POST /upload`.
+- **Double Click (Image) (`content.ts`)**: listens for `dblclick`, matches `targetSelectors`, captures the visible tab, crops via Canvas, and uploads the image.
 
 ## 7. Implementation Tasks
 
-1.  Initialize Monorepo (`/tele-prompt`).
-2.  Implement Server (Hono) with `.env` support.
-3.  Implement Extension Background (Proxy, Context Menu).
-4.  Implement Extension Options & Popup.
-5.  Implement Extension Content Script (Capture, Crop, Polling, DOM Manipulation).
-6.  Create README (English).
+1. Implement Receiver: Hono `/upload` + Playwright CDP connection, tab management, per-service fill/send.
+2. Implement Extension sender: background proxy, context menu, capture/crop/upload, options.
+3. `send.mjs` CLI sender.
+4. Create READMEs (English).

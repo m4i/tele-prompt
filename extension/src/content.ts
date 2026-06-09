@@ -1,5 +1,4 @@
 import { findMatchingSelector, getSettings, nowTimestamp, Payload } from './utils';
-import { initReceiver } from './receiver';
 
 const CMD_UPLOAD = 'CMD_UPLOAD';
 const CMD_CAPTURE = 'CMD_CAPTURE';
@@ -61,8 +60,6 @@ document.addEventListener('dblclick', async (event) => {
     isUploading = false;
   }
 });
-
-initReceiver();
 
 // Convert an element's bounding rect to the top-level viewport, accounting for nested iframes.
 function getViewportRect(target: HTMLElement): DOMRect {
