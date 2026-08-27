@@ -7,7 +7,7 @@ Seamlessly send text and screenshots between pages and auto-fill AI chat inputs 
 ```
 [sender]                         [receiver]
 extension  ──POST /upload──▶  receiver (HTTP endpoint + Playwright)
- or send.mjs                        │ connectOverCDP
+ or send.mjs                        │ connectOverCDP (localhost port)
                                     ▼
                           already-running Chrome:
                           Gemini / ChatGPT / Claude tabs
@@ -31,9 +31,9 @@ Gemini, ChatGPT, and Claude tabs.
 
 1. `cd receiver`
 2. `npm install`
-3. Set `API_KEY` in `.env`. Optional: adjust `PORT` (default `5858`) and `BROWSER_CHANNEL` (default `chrome`; e.g. `msedge`). A channel name lets Playwright auto-discover the running browser's debugging port — no port number needed.
-4. Enable remote debugging in the browser you want to drive: open `chrome://inspect/#remote-debugging` (Chrome/Edge M144+) and turn on **"Allow remote debugging for this browser instance"** (one time). Make sure you are logged in to gemini.google.com, chatgpt.com, and claude.ai in that browser.
-5. Run `npm run dev` or `npm start`. **When the receiver connects, Chrome shows an "Allow remote debugging?" dialog — click Allow** (once per start; otherwise the connection times out). The receiver then opens/reuses one tab per service and waits for uploads.
+3. Set `API_KEY` in `.env`. Optional: adjust `PORT` (default `5858`) and `BROWSER_PORT` (default `9222`).
+4. Start Chrome/Edge with `--remote-debugging-port=9222` and a dedicated `--user-data-dir`, then sign in to gemini.google.com, chatgpt.com, and claude.ai. See [receiver/README.md](receiver/README.md) for launch commands.
+5. Run `npm run dev` or `npm start`. The receiver connects directly to `http://127.0.0.1:9222`, then opens/reuses one tab per service and waits for uploads.
 
 ### Extension
 

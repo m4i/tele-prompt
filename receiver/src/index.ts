@@ -16,7 +16,7 @@ let context: BrowserContext | null = null;
 async function ensureConnection(): Promise<BrowserContext> {
   if (browser && context) return context;
 
-  browser = await connectBrowser(config.browserChannel);
+  browser = await connectBrowser(config.browserPort);
   context = getContext(browser);
   browser.on('disconnected', () => {
     console.warn('Browser disconnected; will reconnect on next upload.');
@@ -24,7 +24,7 @@ async function ensureConnection(): Promise<BrowserContext> {
     context = null;
     pages.clear();
   });
-  console.log(`Connected to browser (channel: ${config.browserChannel})`);
+  console.log(`Connected to browser on CDP port ${config.browserPort}`);
   return context;
 }
 
@@ -37,7 +37,7 @@ async function deliver(payload: Payload): Promise<void> {
     services.map((service) => {
       const page = pages.get(service);
       return page ? applyPayload(page, SERVICES[service], payload) : Promise.resolve();
-    })
+    }),
   );
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
@@ -88,7 +88,7 @@ app.post('/upload', async (c) => {
 });
 
 // Connect and open one tab per service at startup, retrying until the browser
-// is reachable (e.g. until remote debugging is enabled / the browser is opened).
+// is reachable (e.g. until it is started with the configured debugging port).
 async function prepareTabs(): Promise<void> {
   try {
     const ctx = await ensureConnection();
@@ -96,9 +96,9 @@ async function prepareTabs(): Promise<void> {
     console.log('Ready: opened/resolved tabs for Gemini, ChatGPT, Claude.');
   } catch (error) {
     console.warn(
-      `Cannot reach the "${config.browserChannel}" browser yet — open it and ` +
-        `enable chrome://inspect/#remote-debugging ("Allow remote debugging for ` +
-        `this browser instance"). Retrying in 3s. [${(error as Error).message}]`
+      `Cannot reach a browser on CDP port ${config.browserPort}. Start Chrome/Edge ` +
+        `with --remote-debugging-port=${config.browserPort}. Retrying in 3s. ` +
+        `[${(error as Error).message}]`,
     );
     setTimeout(prepareTabs, 3000);
   }

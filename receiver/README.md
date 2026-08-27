@@ -7,11 +7,9 @@ with Playwright over the Chrome DevTools Protocol.
 ## How it works
 
 1. Hosts `POST /upload` and `GET /health` (Hono), authenticated with `X-Api-Key`.
-2. Connects to a running Chrome/Edge via `chromium.connectOverCDP(BROWSER_CHANNEL)`
-   (`playwright-core` 1.60.0). Passing a channel name (`chrome`, `msedge`, ...)
-   lets Playwright auto-discover the running browser's debugging port from its
-   `DevToolsActivePort` file — no port number needed. No browser is launched; it
-   attaches to the one you already use, with your logged-in sessions.
+2. Connects directly to a running Chrome/Edge debugging port via
+   `chromium.connectOverCDP('http://127.0.0.1:' + BROWSER_PORT)`
+   (`playwright-core` 1.60.0). No browser is launched by the receiver.
 3. Finds (or opens) one tab per service, then on each upload inserts the text,
    attaches the image, waits briefly, and clicks send in all three tabs.
 
@@ -26,23 +24,27 @@ Create `.env` (see the committed placeholder):
 ```
 API_KEY=change-me          # must match the X-Api-Key sent by the sender
 PORT=5858                  # HTTP port for POST /upload
-BROWSER_CHANNEL=chrome     # chrome | msedge | chrome-beta | ... (or a CDP URL)
+BROWSER_PORT=9222          # must match the browser's --remote-debugging-port
 IMAGE_ONLY_TEXT=           # text added when an image arrives with no text (optional)
 ```
 
-### Enable remote debugging in the browser
+### Start a browser with a debugging port
 
-On Chrome/Edge M144+, open `chrome://inspect/#remote-debugging` and turn on
-**"Allow remote debugging for this browser instance"** (one time per browser).
+Quit the browser instance you want to use, then launch it with a dedicated user
+data directory and the same port configured above. For example, on macOS:
 
-**Important:** every time the receiver connects, Chrome shows an
-**"Allow remote debugging?"** dialog — you must click **Allow**. Until you do,
-`connectOverCDP` hangs and then times out (the WebSocket connects but waits for
-your consent). You'll click Allow once per receiver start (and again after a
-reconnect).
+```bash
+open -na "Google Chrome" --args \
+  --remote-debugging-port=9222 \
+  --user-data-dir="$HOME/.tele-prompt-chrome"
+```
+
+For Microsoft Edge, replace `Google Chrome` with `Microsoft Edge` and use a
+different dedicated directory, such as `$HOME/.tele-prompt-edge`.
 
 Be signed in to gemini.google.com, chatgpt.com, and claude.ai in that browser.
-To drive Edge instead of Chrome, set `BROWSER_CHANNEL=msedge`.
+The dedicated `--user-data-dir` is required by recent Chromium versions and
+keeps these sessions across launches.
 
 ## Run
 

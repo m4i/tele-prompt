@@ -1,13 +1,9 @@
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { SERVICES, type Service, type ServiceConfig } from './services';
 
-// Connect to an already-running Chrome/Edge over the Chrome DevTools Protocol.
-// `target` is a channel name (chrome, msedge, ...) — Playwright reads the
-// browser's DevToolsActivePort file to find the port automatically — or a CDP
-// URL. Enable debugging via chrome://inspect/#remote-debugging ("Allow remote
-// debugging for this browser instance") on Chrome M144+.
-export async function connectBrowser(target: string): Promise<Browser> {
-  return chromium.connectOverCDP(target);
+// Connect directly to an already-running Chrome/Edge debugging port.
+export async function connectBrowser(port: number): Promise<Browser> {
+  return chromium.connectOverCDP(`http://127.0.0.1:${port}`);
 }
 
 // The connected browser surfaces the user's real, logged-in tabs under its

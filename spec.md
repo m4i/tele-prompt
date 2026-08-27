@@ -27,7 +27,7 @@ extension / send.mjs  ──POST /upload──▶  receiver  ──CDP──▶ 
   │    │    ├── browser.ts     # connectOverCDP + per-service tab management
   │    │    ├── services.ts     # per-service selectors + fill/send strategy
   │    │    └── config.ts        # .env loading
-  │    ├── .env            # API_KEY, PORT, BROWSER_CHANNEL
+  │    ├── .env            # API_KEY, PORT, BROWSER_PORT
   │    ├── package.json
   │    ├── README.md       # English
   │    └── tsconfig.json
@@ -68,18 +68,15 @@ extension / send.mjs  ──POST /upload──▶  receiver  ──CDP──▶ 
 - **Environment Variables** (`receiver/.env`):
   - `API_KEY`: secret used to validate `X-Api-Key`.
   - `PORT` (default `5858`): HTTP port for `POST /upload`.
-  - `BROWSER_CHANNEL` (default `chrome`): channel name (`chrome`, `msedge`, ...) passed to `connectOverCDP`. Playwright resolves it to the running browser's debugging port via its `DevToolsActivePort` file — no port number needed. A CDP URL is also accepted.
+  - `BROWSER_PORT` (default `9222`): Chrome/Edge DevTools port. The browser must be launched with a matching `--remote-debugging-port` value.
   - `IMAGE_ONLY_TEXT` (optional): text attached to image-only payloads (an image arrives with no text). Empty by default.
 - **HTTP endpoints**:
   - `POST /upload`: validates `X-Api-Key`, stamps `timestamp`, responds `{ ok: true }` immediately, and queues delivery to the browser tabs.
   - `GET /health`: health check ("OK").
 - **Browser connection**:
-  - `chromium.connectOverCDP(BROWSER_CHANNEL)` attaches to the user's running
-    browser (logged-in sessions preserved). Enable remote debugging once via
-    `chrome://inspect/#remote-debugging` → "Allow remote debugging for this
-    browser instance" (M144+). Each connection then prompts an
-    **"Allow remote debugging?"** dialog that the user must approve, or the
-    connection times out.
+  - `chromium.connectOverCDP('http://127.0.0.1:' + BROWSER_PORT)` attaches to a
+    Chrome/Edge instance launched with the matching `--remote-debugging-port`
+    and a dedicated `--user-data-dir` (logged-in sessions are preserved there).
   - Reconnects transparently if the browser is closed/restarted.
 - **Tab management** (`browser.ts`): for each service, reuse an open tab matching
   the host or open a new one and navigate. Managed pages are re-resolved if a

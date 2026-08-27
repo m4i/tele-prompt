@@ -4,9 +4,18 @@ dotenv.config();
 
 export interface Config {
   apiKey: string;
-  browserChannel: string;
+  browserPort: number;
   port: number;
   imageOnlyText: string;
+}
+
+function readPort(name: string, fallback: number): number {
+  const value = Number(process.env[name] || fallback);
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    console.error(`${name} must be an integer between 1 and 65535.`);
+    process.exit(1);
+  }
+  return value;
 }
 
 export function loadConfig(): Config {
@@ -18,11 +27,9 @@ export function loadConfig(): Config {
 
   return {
     apiKey,
-    // Passed to chromium.connectOverCDP(): a channel name (chrome, msedge,
-    // chrome-beta, ...) auto-discovers the running browser's debugging port via
-    // its DevToolsActivePort file — no port needed. A CDP URL also works.
-    browserChannel: process.env.BROWSER_CHANNEL || 'chrome',
-    port: Number(process.env.PORT) || 5858,
+    // Chrome/Edge must be started with the matching --remote-debugging-port.
+    browserPort: readPort('BROWSER_PORT', 9222),
+    port: readPort('PORT', 5858),
     // Text to attach to image-only payloads (image arrives with no text).
     imageOnlyText: process.env.IMAGE_ONLY_TEXT || '',
   };
