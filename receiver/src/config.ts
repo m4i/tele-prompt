@@ -6,7 +6,7 @@ export interface Config {
   apiKey: string;
   browserPort: number;
   port: number;
-  imageOnlyText: string;
+  promptPrefix: string;
 }
 
 function readPort(name: string, fallback: number): number {
@@ -30,7 +30,6 @@ export function loadConfig(): Config {
     // Chrome/Edge must be started with the matching --remote-debugging-port.
     browserPort: readPort('BROWSER_PORT', 9222),
     port: readPort('PORT', 5858),
-    // Text to attach to image-only payloads (image arrives with no text).
-    imageOnlyText: process.env.IMAGE_ONLY_TEXT || '',
+    promptPrefix: process.env.PROMPT_PREFIX || '',
   };
 }

@@ -70,10 +70,9 @@ app.post('/upload', async (c) => {
     return c.json({ error: 'Invalid JSON body' }, 400);
   }
 
-  // For image-only payloads, fall back to the configured default text.
   let text = body.text;
-  if (config.imageOnlyText && body.image && !text) {
-    text = config.imageOnlyText;
+  if (config.promptPrefix && (text || body.image)) {
+    text = text ? `${config.promptPrefix}\n\n${text}` : config.promptPrefix;
   }
 
   const payload: Payload = {

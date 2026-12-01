@@ -69,7 +69,7 @@ extension / send.mjs  ──POST /upload──▶  receiver  ──CDP──▶ 
   - `API_KEY`: secret used to validate `X-Api-Key`.
   - `PORT` (default `5858`): HTTP port for `POST /upload`.
   - `BROWSER_PORT` (default `9222`): Chrome/Edge DevTools port. The browser must be launched with a matching `--remote-debugging-port` value.
-  - `IMAGE_ONLY_TEXT` (optional): text attached to image-only payloads (an image arrives with no text). Empty by default.
+  - `PROMPT_PREFIX` (optional): prompt text prepended to incoming text with a blank line, or used on its own for image-only payloads. Empty by default.
 - **HTTP endpoints**:
   - `POST /upload`: validates `X-Api-Key`, stamps `timestamp`, responds `{ ok: true }` immediately, and queues delivery to the browser tabs.
   - `GET /health`: health check ("OK").

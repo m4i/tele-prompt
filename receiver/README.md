@@ -25,7 +25,7 @@ Create `.env` (see the committed placeholder):
 API_KEY=change-me          # must match the X-Api-Key sent by the sender
 PORT=5858                  # HTTP port for POST /upload
 BROWSER_PORT=9222          # must match the browser's --remote-debugging-port
-IMAGE_ONLY_TEXT=           # text added when an image arrives with no text (optional)
+PROMPT_PREFIX=           # optional prompt prefix, separated from incoming text by a blank line
 ```
 
 ### Start a browser with a debugging port
