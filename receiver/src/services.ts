@@ -37,15 +37,22 @@ export const SERVICES: Record<Service, ServiceConfig> = {
   chatgpt: {
     hostname: 'chatgpt.com',
     url: 'https://chatgpt.com/',
-    editor: '#prompt-textarea',
+    editor: '#prompt-textarea, [contenteditable="true"][data-composer-markdown]',
     sendButtons: [
       'button[data-testid="send-button"]',
       '#composer-submit-button',
       'button[aria-label="Send prompt"]',
+      'button[type="submit"][aria-label="Send"]',
+      'button[type="submit"][aria-label="送信"]',
     ],
     image: {
       mode: 'fileInput',
-      selectors: ['input#upload-photos', 'input[type="file"][accept*="image"]', 'input[type="file"]'],
+      selectors: [
+        'input#upload-photos',
+        'input[type="file"][aria-label="Attach photos"]',
+        'input[type="file"][accept*="image"]:not([capture])',
+        'input[type="file"]:not([capture])',
+      ],
     },
   },
   claude: {
